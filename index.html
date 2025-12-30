@@ -153,7 +153,7 @@
         <div class="controls">
             <div class="control-group">
                 <label for="min-salary">Min Salary (¥)</label>
-                <input type="number" id="min-salary" value="0" step="100000">
+                <input type="number" id="min-salary" value="10000" step="10000">
             </div>
             <div class="control-group">
                 <label for="max-salary">Max Salary (¥)</label>
@@ -176,6 +176,10 @@
 
         <div class="chart-container">
             <canvas id="taxChart"></canvas>
+        </div>
+
+        <div class="chart-container" style="margin-top: 40px; height: 400px;">
+            <canvas id="rateChart"></canvas>
         </div>
 
         <div class="info-section">
@@ -346,8 +350,28 @@
                 fill: true,
             });
 
-            return { labels, datasets };
+            // Calculate Take Home Percentage
+            const takeHomeRateData = takeHomeData.map((val, idx) => {
+                const salary = labels[idx];
+                return salary > 0 ? (val / salary * 100) : 0;
+            });
+
+            const rateDatasets = [{
+                label: 'Take Home Pay Rate (%)',
+                data: takeHomeRateData,
+                borderColor: '#10b981', // Emerald 500
+                backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                borderWidth: 2,
+                tension: 0.3,
+                fill: true,
+                pointRadius: 0,
+                pointHoverRadius: 4
+            }];
+
+            return { labels, datasets, rateDatasets };
         }
+
+        let myRateChart = null;
 
         function updateChart() {
             const min = parseInt(document.getElementById('min-salary').value);
@@ -361,6 +385,8 @@
             }
 
             const data = generateData(min, max, step, detailedSocial);
+
+            // --- Update Main Chart ---
             const ctx = document.getElementById('taxChart').getContext('2d');
 
             if (myChart) {
@@ -420,7 +446,7 @@
                         },
                         legend: {
                             position: 'top',
-                            reverse: true // Matches the stack order visually usually
+                            reverse: true
                         }
                     },
                     interaction: {
@@ -430,10 +456,88 @@
                     },
                     elements: {
                         point: {
-                            radius: 0 // Cleaner look for area chart
+                            radius: 0
                         },
                         line: {
                             borderWidth: 1
+                        }
+                    }
+                },
+                plugins: [verticalLinePlugin]
+            });
+
+            // --- Update Rate Chart ---
+            const ctxRate = document.getElementById('rateChart').getContext('2d');
+
+            if (myRateChart) {
+                myRateChart.destroy();
+            }
+
+            myRateChart = new Chart(ctxRate, {
+                type: 'line',
+                data: {
+                    labels: data.labels,
+                    datasets: data.rateDatasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            title: {
+                                display: true,
+                                text: 'Annual Gross Salary (¥)'
+                            },
+                            ticks: {
+                                callback: function (value) {
+                                    return '¥' + (value / 1000000).toFixed(1) + 'M';
+                                }
+                            }
+                        },
+                        y: {
+                            min: 0,
+                            max: 100, // Percentage
+                            title: {
+                                display: true,
+                                text: 'Take Home Rate (%)'
+                            },
+                            ticks: {
+                                callback: function (value) {
+                                    return value + '%';
+                                }
+                            }
+                        }
+                    },
+                    plugins: {
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            callbacks: {
+                                title: (context) => {
+                                    return 'Gross: ' + formatCurrency(context[0].parsed.x);
+                                },
+                                label: (context) => {
+                                    return context.dataset.label + ': ' + context.parsed.y.toFixed(2) + '%';
+                                }
+                            }
+                        },
+                        legend: {
+                            display: false
+                        },
+                        title: {
+                            display: true,
+                            text: 'Take Home Pay %'
+                        }
+                    },
+                    interaction: {
+                        mode: 'nearest',
+                        axis: 'x',
+                        intersect: false
+                    },
+                    elements: {
+                        line: {
+                            borderWidth: 2
                         }
                     }
                 },
